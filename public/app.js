@@ -104,6 +104,8 @@ const state = {
   activeLotId: null,
   pigsEntries: [],
   editPigsId: null,
+  sparkPlugsEntries: [],
+  editSparkPlugsId: null,
   weighBridgeEntries: [],
   editWeighBridgeId: null,
   weighBridgeWithdrawals: [],
@@ -151,6 +153,7 @@ const PAGE_HEADINGS = {
   calculator: "Calculator",
   receipt: "Receipt",
   pigs: "Pigs Page",
+  "spark-plugs": "Spark Plugs",
   "weigh-bridge": "Ufaray/Amana Weigh Bridge",
   expenditure: "Expenditure",
   "monthly-report": "Monthly Report",
@@ -544,6 +547,7 @@ const OWNER_ALLOWED_PAGES = new Set([
   "cess-accounts",
   "credit",
   "pigs",
+  "spark-plugs",
   "weigh-bridge",
   "customer-deposits",
   "japan-deposits",
@@ -768,6 +772,8 @@ const pigsBody = document.getElementById("pigs-body");
 const pigsDateDisplay = document.getElementById("pigsDateDisplay");
 const pigsDate = document.getElementById("pigsDate");
 const pigsOpenCalendarBtn = document.getElementById("pigsOpenCalendarBtn");
+const sparkPlugsForm = document.getElementById("spark-plugs-form");
+const sparkPlugsBody = document.getElementById("spark-plugs-body");
 const weighBridgeForm = document.getElementById("weigh-bridge-form");
 const weighBridgeBody = document.getElementById("weigh-bridge-body");
 const weighBridgeWithdrawalsBody = document.getElementById("weigh-bridge-withdrawals-body");
@@ -4984,6 +4990,9 @@ function showLoggedIn() {
     if (page === "pigs") {
       shouldShow = state.appInstance === "amana" && isOwner;
     }
+    if (page === "spark-plugs") {
+      shouldShow = state.appInstance === "amana" && isOwner;
+    }
     if (page === "weigh-bridge") {
       shouldShow = state.appInstance === "amana" && isOwner;
     }
@@ -8389,6 +8398,67 @@ function renderPigsTable() {
   if (outEl) outEl.textContent = currency(sumOut);
 }
 
+function sparkPlugsInStockFromCounts(numberOfPlugs, sold) {
+  const total = Math.max(0, Math.floor(Number(numberOfPlugs) || 0));
+  const soldN = Math.max(0, Math.floor(Number(sold) || 0));
+  return Math.max(0, total - soldN);
+}
+
+function syncSparkPlugsInStockDisplay() {
+  const el = document.getElementById("spInStock");
+  if (!el) return;
+  const numberOfPlugs = document.getElementById("spNumberOfPlugs")?.value ?? 0;
+  const sold = document.getElementById("spSold")?.value ?? 0;
+  el.value = String(sparkPlugsInStockFromCounts(numberOfPlugs, sold));
+}
+
+function resetSparkPlugsForm() {
+  if (!sparkPlugsForm) return;
+  sparkPlugsForm.reset();
+  state.editSparkPlugsId = null;
+  const saveBtn = document.getElementById("sparkPlugsSaveBtn");
+  if (saveBtn) saveBtn.textContent = "Save entry";
+  syncSparkPlugsInStockDisplay();
+}
+
+function renderSparkPlugsTable() {
+  if (!sparkPlugsBody) return;
+  const rows = [...(state.sparkPlugsEntries || [])].sort((a, b) => {
+    const mk = String(a.make || "").localeCompare(String(b.make || ""));
+    if (mk !== 0) return mk;
+    return String(a.model || "").localeCompare(String(b.model || ""));
+  });
+  if (!rows.length) {
+    sparkPlugsBody.innerHTML = '<tr><td colspan="9" class="empty">No records.</td></tr>';
+    return;
+  }
+  sparkPlugsBody.innerHTML = rows
+    .map((row, idx) => {
+      const inStock =
+        row.in_stock != null
+          ? Math.max(0, Math.floor(Number(row.in_stock) || 0))
+          : sparkPlugsInStockFromCounts(row.number_of_plugs, row.sold);
+      return `
+      <tr>
+        <td>${idx + 1}</td>
+        <td>${escapeHtmlCell(row.make || "")}</td>
+        <td>${escapeHtmlCell(row.model || "")}</td>
+        <td>${escapeHtmlCell(row.model_code || "")}</td>
+        <td>${Number(row.number_of_plugs || 0)}</td>
+        <td>${escapeHtmlCell(row.part_number || "")}</td>
+        <td>${inStock}</td>
+        <td>${Number(row.sold || 0)}</td>
+        <td>
+          <div class="row-actions">
+            <button type="button" data-kind="spark-plugs" data-action="edit" data-id="${row.id}">Edit</button>
+            <button type="button" class="danger" data-kind="spark-plugs" data-action="delete" data-id="${row.id}">Delete</button>
+          </div>
+        </td>
+      </tr>`;
+    })
+    .join("");
+}
+
 function resetWeighBridgeForm() {
   if (!weighBridgeForm) return;
   weighBridgeForm.reset();
@@ -9225,6 +9295,9 @@ function showPage(page) {
   if (page === "pigs" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
     return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
   }
+  if (page === "spark-plugs" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
+    return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
+  }
   if (page === "weigh-bridge" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
     return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
   }
@@ -9423,6 +9496,10 @@ function showPage(page) {
     renderCreditDashboard();
   }
   if (page === "pigs") renderPigsTable();
+  if (page === "spark-plugs") {
+    syncSparkPlugsInStockDisplay();
+    renderSparkPlugsTable();
+  }
   if (page === "weigh-bridge") {
     renderWeighBridgeTable();
     scheduleWeighBridgeMidnightRefresh();
@@ -10134,6 +10211,7 @@ async function loadAllData() {
     api(`/api/faith-sales${lotQ}`),
     api("/api/cess-accounts"),
     api("/api/pigs"),
+    state.user?.role === "owner" ? api("/api/spark-plugs") : Promise.resolve([]),
     api("/api/credit-accounts"),
     api("/api/credit-entries"),
     state.user?.role === "owner" ? api("/api/weigh-bridge") : Promise.resolve([]),
@@ -10157,10 +10235,12 @@ async function loadAllData() {
   state.faithSalesEntries = extras[15].status === "fulfilled" ? extras[15].value : [];
   state.cessAccountsEntries = extras[16].status === "fulfilled" ? extras[16].value : [];
   state.pigsEntries = extras[17].status === "fulfilled" ? extras[17].value : [];
-  state.creditAccounts = extras[18].status === "fulfilled" ? extras[18].value : [];
-  state.creditEntries = extras[19].status === "fulfilled" ? extras[19].value : [];
+  state.sparkPlugsEntries =
+    state.user?.role === "owner" && extras[18].status === "fulfilled" ? extras[18].value : [];
+  state.creditAccounts = extras[19].status === "fulfilled" ? extras[19].value : [];
+  state.creditEntries = extras[20].status === "fulfilled" ? extras[20].value : [];
   state.weighBridgeEntries =
-    state.user?.role === "owner" && extras[20].status === "fulfilled" ? extras[20].value : [];
+    state.user?.role === "owner" && extras[21].status === "fulfilled" ? extras[21].value : [];
   try {
     if (state.user?.role === "owner") {
       await syncWeighBridgeWithdrawals();
@@ -10216,6 +10296,7 @@ async function loadAllData() {
   renderFaithExpensesTable();
   renderFaithSalesTable();
   renderPigsTable();
+  renderSparkPlugsTable();
   renderWeighBridgeTable();
   if (state.currentPage === "monthly-report") renderMonthlyReport();
   if (state.currentPage === "monthly-records") renderMonthlyRecords();
@@ -10818,6 +10899,9 @@ if (pigsDateDisplay && pigsDate && pigsOpenCalendarBtn) {
   wireDatePicker(pigsDateDisplay, pigsDate, pigsOpenCalendarBtn);
 }
 document.getElementById("pigsClearBtn")?.addEventListener("click", resetPigsForm);
+document.getElementById("spNumberOfPlugs")?.addEventListener("input", syncSparkPlugsInStockDisplay);
+document.getElementById("spSold")?.addEventListener("input", syncSparkPlugsInStockDisplay);
+document.getElementById("sparkPlugsClearBtn")?.addEventListener("click", resetSparkPlugsForm);
 if (weighBridgeDateDisplay && weighBridgeDate && weighBridgeOpenCalendarBtn) {
   wireDatePicker(weighBridgeDateDisplay, weighBridgeDate, weighBridgeOpenCalendarBtn);
 }
@@ -12634,6 +12718,34 @@ pigsForm?.addEventListener("submit", async (event) => {
   }
 });
 
+sparkPlugsForm?.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const numberOfPlugs = Math.max(0, Math.floor(Number(document.getElementById("spNumberOfPlugs")?.value || 0)));
+  const sold = Math.max(0, Math.floor(Number(document.getElementById("spSold")?.value || 0)));
+  if (sold > numberOfPlugs) return alert("Sold cannot exceed number of plugs.");
+  const payload = {
+    make: String(document.getElementById("spMake")?.value || "").trim(),
+    model: String(document.getElementById("spModel")?.value || "").trim(),
+    model_code: String(document.getElementById("spModelCode")?.value || "").trim(),
+    number_of_plugs: numberOfPlugs,
+    part_number: String(document.getElementById("spPartNumber")?.value || "").trim(),
+    sold,
+  };
+  if (!payload.make) return alert("Make is required.");
+  if (!payload.model) return alert("Model is required.");
+  try {
+    if (state.editSparkPlugsId) {
+      await api(`/api/spark-plugs/${state.editSparkPlugsId}`, { method: "PUT", body: JSON.stringify(payload) });
+    } else {
+      await api("/api/spark-plugs", { method: "POST", body: JSON.stringify(payload) });
+    }
+    resetSparkPlugsForm();
+    await loadAllData();
+  } catch (error) {
+    alert(error.message);
+  }
+});
+
 weighBridgeForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
   const dateValue = weighBridgeDateDisplay?.value?.trim() || "";
@@ -14241,6 +14353,46 @@ pigsBody?.addEventListener("click", async (event) => {
     if (!window.confirm("Delete this entry?")) return;
     try {
       await api(`/api/pigs/${id}`, { method: "DELETE" });
+      await loadAllData();
+    } catch (error) {
+      alert(error.message);
+    }
+  }
+});
+
+sparkPlugsBody?.addEventListener("click", async (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return;
+  const id = target.dataset.id;
+  const action = target.dataset.action;
+  const kind = target.dataset.kind;
+  if (!id || !action || kind !== "spark-plugs") return;
+  const row = state.sparkPlugsEntries.find((r) => String(r.id) === String(id));
+  if (!row) return;
+  if (action === "edit") {
+    state.editSparkPlugsId = row.id;
+    const makeEl = document.getElementById("spMake");
+    const modelEl = document.getElementById("spModel");
+    const codeEl = document.getElementById("spModelCode");
+    const numEl = document.getElementById("spNumberOfPlugs");
+    const partEl = document.getElementById("spPartNumber");
+    const soldEl = document.getElementById("spSold");
+    if (makeEl) makeEl.value = row.make || "";
+    if (modelEl) modelEl.value = row.model || "";
+    if (codeEl) codeEl.value = row.model_code || "";
+    if (numEl) numEl.value = row.number_of_plugs ?? 0;
+    if (partEl) partEl.value = row.part_number || "";
+    if (soldEl) soldEl.value = row.sold ?? 0;
+    syncSparkPlugsInStockDisplay();
+    const saveBtn = document.getElementById("sparkPlugsSaveBtn");
+    if (saveBtn) saveBtn.textContent = "Update entry";
+    document.getElementById("page-spark-plugs")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    return;
+  }
+  if (action === "delete") {
+    if (!window.confirm("Delete this entry?")) return;
+    try {
+      await api(`/api/spark-plugs/${id}`, { method: "DELETE" });
       await loadAllData();
     } catch (error) {
       alert(error.message);

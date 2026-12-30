@@ -165,6 +165,7 @@
           <button type="button" class="nav-tab hidden" data-page="autogas" id="autogasTab">Autogas kits &amp; Cylinders</button>
           <button type="button" class="nav-tab" data-page="credit" id="creditTab">Credit</button>
           <button type="button" class="nav-tab" data-page="pigs">Pigs Page</button>
+          <button type="button" class="nav-tab owner-only-tab" data-page="spark-plugs">Spark Plugs</button>
           <button type="button" class="nav-tab owner-only-tab" data-page="weigh-bridge">Weigh Bridge</button>
           <button type="button" class="nav-tab owner-only-tab" data-page="calculator">Calculator</button>
           <button type="button" class="nav-tab owner-only-tab" data-page="receipt">Receipt</button>
@@ -2542,6 +2543,69 @@
                     <th>—</th>
                   </tr>
                 </tfoot>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="page-spark-plugs" class="app-page hidden">
+          <div class="card">
+            <h3 class="card-title">Spark Plugs</h3>
+            <p class="field-hint">Track spark plug stock by vehicle make and model. In stock is calculated as number of plugs minus sold.</p>
+            <form id="spark-plugs-form">
+              <div class="grid">
+                <label>
+                  Make
+                  <input type="text" id="spMake" required placeholder="e.g. Toyota" />
+                </label>
+                <label>
+                  Model
+                  <input type="text" id="spModel" required placeholder="e.g. Corolla" />
+                </label>
+                <label>
+                  Model code
+                  <input type="text" id="spModelCode" placeholder="e.g. ZRE152" />
+                </label>
+                <label>
+                  Number of plugs
+                  <input type="number" id="spNumberOfPlugs" min="0" step="1" value="0" />
+                </label>
+                <label>
+                  Part number
+                  <input type="text" id="spPartNumber" placeholder="e.g. BKR6E-11" />
+                </label>
+                <label>
+                  Sold
+                  <input type="number" id="spSold" min="0" step="1" value="0" />
+                </label>
+                <label>
+                  In stock
+                  <input type="number" id="spInStock" readonly tabindex="-1" value="0" aria-readonly="true" />
+                </label>
+              </div>
+              <div class="actions">
+                <button type="submit" id="sparkPlugsSaveBtn">Save entry</button>
+                <button type="button" class="secondary" id="sparkPlugsClearBtn">Clear</button>
+              </div>
+            </form>
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>No</th>
+                    <th>Make</th>
+                    <th>Model</th>
+                    <th>Model code</th>
+                    <th>Number of plugs</th>
+                    <th>Part number</th>
+                    <th>In stock</th>
+                    <th>Sold</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="spark-plugs-body"><tr><td colspan="9" class="empty">No records.</td></tr></tbody>
               </table>
             </div>
           </div>

@@ -1496,6 +1496,21 @@ async function initDb() {
   `);
 
   await run(`
+    CREATE TABLE IF NOT EXISTS spark_plugs_inventory (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      make TEXT NOT NULL DEFAULT '',
+      model TEXT NOT NULL DEFAULT '',
+      model_code TEXT NOT NULL DEFAULT '',
+      number_of_plugs INTEGER NOT NULL DEFAULT 0,
+      part_number TEXT NOT NULL DEFAULT '',
+      sold INTEGER NOT NULL DEFAULT 0,
+      created_by TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )
+  `);
+
+  await run(`
     CREATE TABLE IF NOT EXISTS weigh_bridge_entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       date TEXT NOT NULL,
@@ -6525,6 +6540,109 @@ app.delete("/api/pigs/:id", auth, allowRoles("owner", "employee"), async (req, r
     req.user.role === "owner"
       ? await run("DELETE FROM pigs_entries WHERE id = ?", [Number(req.params.id)])
       : await run("DELETE FROM pigs_entries WHERE id = ? AND created_by = ?", [Number(req.params.id), req.user.username]);
+  if (result.changes === 0) return res.status(404).json({ error: "Record not found." });
+  res.json({ ok: true });
+});
+
+function sparkPlugsInStock(numberOfPlugs, sold) {
+  return Math.max(0, Math.floor(Number(numberOfPlugs) || 0) - Math.floor(Number(sold) || 0));
+}
+
+function requireAmanaSparkPlugsTenant(res) {
+  if (activeTenant() !== "amana") {
+    res.status(403).json({ error: "Spark Plugs inventory is only available on Amana Kuku Feeds." });
+    return false;
+  }
+  return true;
+}
+
+function parseSparkPlugsPayload(p) {
+  const make = String(p.make || "").trim();
+  const model = String(p.model || "").trim();
+  if (!make) throw new Error("Make is required.");
+  if (!model) throw new Error("Model is required.");
+  const modelCode = String(p.model_code || "").trim();
+  const partNumber = String(p.part_number || "").trim();
+  const numberOfPlugs = Math.max(0, Math.floor(Number(p.number_of_plugs) || 0));
+  const sold = Math.max(0, Math.floor(Number(p.sold) || 0));
+  if (sold > numberOfPlugs) throw new Error("Sold cannot exceed number of plugs.");
+  return { make, model, modelCode, partNumber, numberOfPlugs, sold };
+}
+
+function sparkPlugsRowDto(row) {
+  const numberOfPlugs = Math.floor(Number(row.number_of_plugs) || 0);
+  const sold = Math.floor(Number(row.sold) || 0);
+  return {
+    ...row,
+    number_of_plugs: numberOfPlugs,
+    sold,
+    in_stock: sparkPlugsInStock(numberOfPlugs, sold),
+  };
+}
+
+app.get("/api/spark-plugs", auth, allowRoles("owner"), async (req, res) => {
+  if (!requireAmanaSparkPlugsTenant(res)) return;
+  const rows = await all("SELECT * FROM spark_plugs_inventory ORDER BY make ASC, model ASC, id DESC");
+  res.json(rows.map(sparkPlugsRowDto));
+});
+
+app.post("/api/spark-plugs", auth, allowRoles("owner"), async (req, res) => {
+  if (!requireAmanaSparkPlugsTenant(res)) return;
+  let fields;
+  try {
+    fields = parseSparkPlugsPayload(req.body || {});
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  const nowIso = new Date().toISOString();
+  await run(
+    `INSERT INTO spark_plugs_inventory (make, model, model_code, number_of_plugs, part_number, sold, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      fields.make,
+      fields.model,
+      fields.modelCode,
+      fields.numberOfPlugs,
+      fields.partNumber,
+      fields.sold,
+      req.user.username,
+      nowIso,
+      nowIso,
+    ]
+  );
+  res.json({ ok: true });
+});
+
+app.put("/api/spark-plugs/:id", auth, allowRoles("owner"), async (req, res) => {
+  if (!requireAmanaSparkPlugsTenant(res)) return;
+  const id = Number(req.params.id);
+  const existing = await get("SELECT * FROM spark_plugs_inventory WHERE id = ?", [id]);
+  if (!existing) return res.status(404).json({ error: "Record not found." });
+  let fields;
+  try {
+    fields = parseSparkPlugsPayload(req.body || {});
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+  await run(
+    `UPDATE spark_plugs_inventory SET make = ?, model = ?, model_code = ?, number_of_plugs = ?, part_number = ?, sold = ?, updated_at = ? WHERE id = ?`,
+  [
+      fields.make,
+      fields.model,
+      fields.modelCode,
+      fields.numberOfPlugs,
+      fields.partNumber,
+      fields.sold,
+      new Date().toISOString(),
+      id,
+    ]
+  );
+  res.json({ ok: true });
+});
+
+app.delete("/api/spark-plugs/:id", auth, allowRoles("owner"), async (req, res) => {
+  if (!requireAmanaSparkPlugsTenant(res)) return;
+  const result = await run("DELETE FROM spark_plugs_inventory WHERE id = ?", [Number(req.params.id)]);
   if (result.changes === 0) return res.status(404).json({ error: "Record not found." });
   res.json({ ok: true });
 });
