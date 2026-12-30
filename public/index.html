@@ -48,6 +48,10 @@
             <span class="portal-option-title">Autogas kits &amp; Cylinders</span>
             <span class="portal-option-sub">Track kit and cylinder shipments, payments, and expected CBM</span>
           </button>
+          <button type="button" id="openSparkPlugsBtn" class="portal-option">
+            <span class="portal-option-title">Spark Plugs</span>
+            <span class="portal-option-sub">Track spark plug stock by make, model, and part number</span>
+          </button>
           <button type="button" id="openUfarayBtn" class="portal-option">
             <span class="portal-option-title">Ufaray Feeds</span>
             <span class="portal-option-sub">Fresh copy with same features and empty data</span>
@@ -92,7 +96,7 @@
         </form>
         <p class="hint">
           Use the <strong>owner</strong> and <strong>staff</strong> accounts defined in your server
-          <code>.env</code> file (<code>AMANA_*</code>, <code>NAHAH_*</code>, <code>ROSE_*</code>, <code>UFARAY_*</code>, <code>WATER_BILLS_*</code>, <code>ELECTRICITY_BILLS_*</code>, <code>CAR_IMPORTS_*</code>, <code>AUTOGAS_*</code>). See
+          <code>.env</code> file (<code>AMANA_*</code>, <code>NAHAH_*</code>, <code>ROSE_*</code>, <code>UFARAY_*</code>, <code>WATER_BILLS_*</code>, <code>ELECTRICITY_BILLS_*</code>, <code>CAR_IMPORTS_*</code>, <code>AUTOGAS_*</code>, <code>SPARK_PLUGS_*</code>). See
           <code>env.example</code> in the project folder.
         </p>
       </section>
@@ -154,7 +158,6 @@
             <span class="owner-only-tab">Gas Inventory</span>
             <span class="employee-only-action hidden">Gas Sales</span>
           </button>
-          <button type="button" class="nav-tab" data-page="spark-plugs" id="sparkPlugsTab">Spark Plugs</button>
           <button type="button" class="nav-tab" data-page="rose-inventory" id="roseInventoryTabLabel">Rose Inventory</button>
           <button type="button" class="nav-tab" data-page="nahashon-records" id="nahashonRecordsTab">Nahashon Records</button>
           <button type="button" class="nav-tab hidden" data-page="faith-sales" id="faithSalesTab">Sales</button>
@@ -166,6 +169,7 @@
           <button type="button" class="nav-tab hidden" data-page="japan-deposits" id="japanDepositsTab">Japan Deposits</button>
           <button type="button" class="nav-tab hidden" data-page="clearance-costs" id="clearanceCostsTab">Clearance Costs</button>
           <button type="button" class="nav-tab hidden" data-page="autogas" id="autogasTab">Autogas kits &amp; Cylinders</button>
+          <button type="button" class="nav-tab hidden" data-page="spark-plugs" id="sparkPlugsTab">Spark Plugs</button>
           <button type="button" class="nav-tab" data-page="credit" id="creditTab">Credit</button>
           <button type="button" class="nav-tab" data-page="pigs">Pigs Page</button>
           <button type="button" class="nav-tab owner-only-tab" data-page="weigh-bridge">Weigh Bridge</button>
@@ -3543,6 +3547,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
-    <script src="app.js?v=2026-12-30-spark-plugs"></script>
+    <script src="app.js?v=2026-12-30-spark-plugs-portal"></script>
   </body>
 </html>

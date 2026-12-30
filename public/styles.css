@@ -353,6 +353,25 @@ h1 {
   box-shadow: 0 6px 14px rgba(253, 126, 20, 0.28);
 }
 
+#landingCard #openSparkPlugsBtn {
+  background: linear-gradient(135deg, #495057, #343a40);
+  box-shadow: 0 6px 14px rgba(52, 58, 64, 0.28);
+}
+
+body.spark-plugs-theme {
+  background: #f4f4f5;
+  color: #212529;
+}
+
+body.spark-plugs-theme .page-title {
+  color: #343a40;
+}
+
+body.spark-plugs-theme .nav-tab.active {
+  background: #495057;
+  color: #fff;
+}
+
 body.water-bills-theme {
   background: #f0f8ff;
   color: #1a2a3a;

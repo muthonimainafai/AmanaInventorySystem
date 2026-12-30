@@ -39,6 +39,7 @@ function loadEnvFile() {
       key.startsWith("HOME_CHICKENS_") ||
       key.startsWith("CAR_IMPORTS_") ||
       key.startsWith("AUTOGAS_") ||
+      key.startsWith("SPARK_PLUGS_") ||
       key.startsWith("SHOP_") ||
       key.startsWith("VEHICLE_") ||
       key === "JWT_SECRET";
@@ -270,6 +271,31 @@ function tenantLoginEnv(tenant) {
           : "AMANA_* (fallback)",
     };
   }
+  if (t === "spark-plugs") {
+    const ownerUsername = String(process.env.SPARK_PLUGS_OWNER_USERNAME || "").trim();
+    const ownerPassword = String(process.env.SPARK_PLUGS_OWNER_PASSWORD || "");
+    const ownerFullName = String(process.env.SPARK_PLUGS_OWNER_FULL_NAME || "").trim();
+    const employeeUsername = String(process.env.SPARK_PLUGS_EMPLOYEE_USERNAME || "").trim();
+    const employeePassword = String(process.env.SPARK_PLUGS_EMPLOYEE_PASSWORD || "");
+    const employeeFullName = String(process.env.SPARK_PLUGS_EMPLOYEE_FULL_NAME || "").trim();
+    return {
+      tenant: "spark-plugs",
+      owner: {
+        username: ownerUsername || AMANA_OWNER_USERNAME,
+        password: ownerPassword || AMANA_OWNER_PASSWORD,
+        fullName: ownerFullName || "Spark Plugs Owner",
+      },
+      employee: {
+        username: employeeUsername || AMANA_EMPLOYEE_USERNAME,
+        password: employeePassword || AMANA_EMPLOYEE_PASSWORD,
+        fullName: employeeFullName || "Spark Plugs Employee",
+      },
+      sourceLabel:
+        ownerUsername || employeeUsername || ownerPassword || employeePassword
+          ? "SPARK_PLUGS_*"
+          : "AMANA_* (fallback)",
+    };
+  }
   if (t === "autogas") {
     const ownerUsername = String(process.env.AUTOGAS_OWNER_USERNAME || "").trim();
     const ownerPassword = String(process.env.AUTOGAS_OWNER_PASSWORD || "");
@@ -421,6 +447,7 @@ function normalizeAppTenant(value) {
   if (t === "home-chickens") return "home-chickens";
   if (t === "car-imports") return "car-imports";
   if (t === "autogas") return "autogas";
+  if (t === "spark-plugs") return "spark-plugs";
   if (t === "terry") return "terry";
   if (t === "cess") return "cess";
   if (t === "terry-and-cess") return "terry-and-cess";
@@ -448,6 +475,7 @@ function dbFileNameForTenant(tenant) {
   if (t === "home-chickens") return "inventory-home-chickens.db";
   if (t === "car-imports") return "inventory-car-imports.db";
   if (t === "autogas") return "inventory-autogas.db";
+  if (t === "spark-plugs") return "inventory-spark-plugs.db";
   if (t === "water-bills") return "inventory-water-bills.db";
   if (t === "electricity-bills") return "inventory-electricity-bills.db";
   return t === "ufaray" ? "inventory-ufaray.db" : "inventory.db";
@@ -3458,7 +3486,7 @@ app.delete("/api/vehicle/kax/:id", vehicleAuth, async (req, res) => {
 
 /** Lets clients confirm the running server includes recent UI features (no auth). */
 app.get("/api/app-version", (_req, res) => {
-  res.json({ build: "2026-12-30-spark-plugs", features: ["spark-plugs"] });
+  res.json({ build: "2026-12-30-spark-plugs-portal", features: ["spark-plugs-portal"] });
 });
 
 /** Public product list (brands / feed types / bag sizes) — no auth so the UI can always populate dropdowns. */
@@ -6553,9 +6581,9 @@ function sparkPlugsInStock(numberOfPlugs, sold) {
   return Math.max(0, Math.floor(Number(numberOfPlugs) || 0) - Math.floor(Number(sold) || 0));
 }
 
-function requireAmanaSparkPlugsTenant(res) {
-  if (activeTenant() !== "amana") {
-    res.status(403).json({ error: "Spark Plugs inventory is only available on Amana Kuku Feeds." });
+function requireSparkPlugsTenant(res) {
+  if (activeTenant() !== "spark-plugs") {
+    res.status(403).json({ error: "Spark Plugs inventory is only available in the Spark Plugs workspace." });
     return false;
   }
   return true;
@@ -6585,14 +6613,14 @@ function sparkPlugsRowDto(row) {
   };
 }
 
-app.get("/api/spark-plugs", auth, allowRoles("owner"), async (req, res) => {
-  if (!requireAmanaSparkPlugsTenant(res)) return;
+app.get("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, res) => {
+  if (!requireSparkPlugsTenant(res)) return;
   const rows = await all("SELECT * FROM spark_plugs_inventory ORDER BY make ASC, model ASC, id DESC");
   res.json(rows.map(sparkPlugsRowDto));
 });
 
-app.post("/api/spark-plugs", auth, allowRoles("owner"), async (req, res) => {
-  if (!requireAmanaSparkPlugsTenant(res)) return;
+app.post("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, res) => {
+  if (!requireSparkPlugsTenant(res)) return;
   let fields;
   try {
     fields = parseSparkPlugsPayload(req.body || {});
@@ -6618,8 +6646,8 @@ app.post("/api/spark-plugs", auth, allowRoles("owner"), async (req, res) => {
   res.json({ ok: true });
 });
 
-app.put("/api/spark-plugs/:id", auth, allowRoles("owner"), async (req, res) => {
-  if (!requireAmanaSparkPlugsTenant(res)) return;
+app.put("/api/spark-plugs/:id", auth, allowRoles("owner", "employee"), async (req, res) => {
+  if (!requireSparkPlugsTenant(res)) return;
   const id = Number(req.params.id);
   const existing = await get("SELECT * FROM spark_plugs_inventory WHERE id = ?", [id]);
   if (!existing) return res.status(404).json({ error: "Record not found." });
@@ -6645,9 +6673,15 @@ app.put("/api/spark-plugs/:id", auth, allowRoles("owner"), async (req, res) => {
   res.json({ ok: true });
 });
 
-app.delete("/api/spark-plugs/:id", auth, allowRoles("owner"), async (req, res) => {
-  if (!requireAmanaSparkPlugsTenant(res)) return;
-  const result = await run("DELETE FROM spark_plugs_inventory WHERE id = ?", [Number(req.params.id)]);
+app.delete("/api/spark-plugs/:id", auth, allowRoles("owner", "employee"), async (req, res) => {
+  if (!requireSparkPlugsTenant(res)) return;
+  const result =
+    req.user.role === "owner"
+      ? await run("DELETE FROM spark_plugs_inventory WHERE id = ?", [Number(req.params.id)])
+      : await run("DELETE FROM spark_plugs_inventory WHERE id = ? AND created_by = ?", [
+          Number(req.params.id),
+          req.user.username,
+        ]);
   if (result.changes === 0) return res.status(404).json({ error: "Record not found." });
   res.json({ ok: true });
 });
@@ -8748,6 +8782,7 @@ async function startServer(port = PORT) {
   await ensureTenantInitialized("home-chickens");
   await ensureTenantInitialized("car-imports");
   await ensureTenantInitialized("autogas");
+  await ensureTenantInitialized("spark-plugs");
   await ensureTenantInitialized("ufaray");
   await ensureTenantInitialized("water-bills");
   await ensureTenantInitialized("electricity-bills");
@@ -8756,7 +8791,7 @@ async function startServer(port = PORT) {
     httpServer = app
       .listen(port, () => {
         // eslint-disable-next-line no-console
-        console.log(`Amana Inventory server running at http://localhost:${port} (build 2026-12-30-spark-plugs)`);
+        console.log(`Amana Inventory server running at http://localhost:${port} (build 2026-12-30-spark-plugs-portal)`);
         resolve();
       })
       .on("error", reject);

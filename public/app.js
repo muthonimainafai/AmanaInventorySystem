@@ -8,6 +8,7 @@ const state = {
       "home-chickens",
       "car-imports",
       "autogas",
+      "spark-plugs",
       "nahah",
       "terry",
       "cess",
@@ -179,6 +180,10 @@ function isCarImportsTenant() {
 
 function isAutogasTenant() {
   return state.appInstance === "autogas";
+}
+
+function isSparkPlugsTenant() {
+  return state.appInstance === "spark-plugs";
 }
 
 function carConsigneesTenantEnabled() {
@@ -376,6 +381,7 @@ function defaultPageForLoggedInUser() {
   if (isElectricityBillsTenant()) return "electricity-bills";
   if (isCarImportsTenant()) return "customer-deposits";
   if (isAutogasTenant()) return "autogas";
+  if (isSparkPlugsTenant()) return "spark-plugs";
   if (state.appInstance === "terry") return "rose-inventory";
   if (
     state.appInstance === "cess" ||
@@ -826,6 +832,7 @@ function persistAppInstance() {
     "home-chickens",
     "car-imports",
     "autogas",
+    "spark-plugs",
     "nahah",
     "terry",
     "cess",
@@ -848,6 +855,7 @@ function applyAppTheme() {
     "home-chickens",
     "car-imports",
     "autogas",
+    "spark-plugs",
     "nahah",
     "terry",
     "cess",
@@ -863,6 +871,7 @@ function applyAppTheme() {
   const isRose = tenant === "rose" || tenant === "home-chickens";
   const isCarImports = tenant === "car-imports";
   const isAutogas = tenant === "autogas";
+  const isSparkPlugs = tenant === "spark-plugs";
   const isWaterBills = tenant === "water-bills";
   const isElectricityBills = tenant === "electricity-bills";
   const isMainaFaithCess = tenant === "maina-faith-cess";
@@ -880,12 +889,15 @@ function applyAppTheme() {
   document.body.classList.toggle("nahah-theme", isNahah);
   document.body.classList.toggle("water-bills-theme", isWaterBills);
   document.body.classList.toggle("electricity-bills-theme", isElectricityBills);
+  document.body.classList.toggle("spark-plugs-theme", isSparkPlugs);
   document.title = isWaterBills
     ? "Water Bills - Desktop Inventory"
     : isElectricityBills
       ? "Electricity Bills - Desktop Inventory"
       : isAutogas
         ? "Autogas kits & Cylinders - Desktop Inventory"
+      : isSparkPlugs
+        ? "Spark Plugs - Desktop Inventory"
       : isCarImports
         ? "Car Imports Inventory - Desktop Inventory"
       : isMainaFaithCess
@@ -913,6 +925,8 @@ function applyAppTheme() {
             ? "ELECTRICITY BILLS"
         : isAutogas
           ? "AUTOGAS KITS & CYLINDERS"
+        : isSparkPlugs
+          ? "SPARK PLUGS"
         : isCarImports
           ? "CAR IMPORTS INVENTORY"
         : isUfaray
@@ -933,6 +947,8 @@ function applyAppTheme() {
         ? "Electricity Bills Login"
         : isAutogas
           ? "Autogas kits & Cylinders Login"
+        : isSparkPlugs
+          ? "Spark Plugs Login"
         : isCarImports
           ? "Car Imports Inventory Login"
         : tenant === "terry"
@@ -1018,6 +1034,7 @@ async function api(path, options = {}) {
       "home-chickens",
       "car-imports",
       "autogas",
+      "spark-plugs",
       "nahah",
       "terry",
       "cess",
@@ -2876,6 +2893,7 @@ function pdfBusinessTitle() {
   if (state.appInstance === "electricity-bills") return "Electricity Bills";
   if (state.appInstance === "car-imports") return "Car Imports Inventory";
   if (state.appInstance === "autogas") return "Autogas kits & Cylinders";
+  if (state.appInstance === "spark-plugs") return "Spark Plugs";
   if (state.appInstance === "ufaray") return "Ufaray Feeds";
   if (state.appInstance === "home-chickens") return "Home Chickens";
   if (state.appInstance === "maina-faith-cess") return "Faith Inventory";
@@ -4941,6 +4959,8 @@ function showLoggedIn() {
       ? page === "customer-deposits" || page === "japan-deposits" || page === "clearance-costs"
       : isAutogasTenant()
       ? page === "autogas"
+      : isSparkPlugsTenant()
+      ? page === "spark-plugs"
       : state.appInstance === "terry"
       ? page === "rose-inventory" || page === "nahashon-records" || page === "calculator" || page === "receipt" || page === "faith-expenses" || page === "faith-sales" || page === "balance"
       : state.appInstance === "cess" ||
@@ -4990,9 +5010,6 @@ function showLoggedIn() {
     if (page === "pigs") {
       shouldShow = state.appInstance === "amana" && isOwner;
     }
-    if (page === "spark-plugs") {
-      shouldShow = state.appInstance === "amana" && isOwner;
-    }
     if (page === "weigh-bridge") {
       shouldShow = state.appInstance === "amana" && isOwner;
     }
@@ -5023,6 +5040,12 @@ function showLoggedIn() {
     }
     if (isAutogasTenant()) {
       shouldShow = page === "autogas";
+    }
+    if (page === "spark-plugs") {
+      shouldShow = isSparkPlugsTenant();
+    }
+    if (isSparkPlugsTenant()) {
+      shouldShow = page === "spark-plugs";
     }
     btn.classList.toggle("hidden", !shouldShow);
   });
@@ -9258,6 +9281,12 @@ function showPage(page) {
   if (page === "autogas" && !isAutogasTenant()) {
     return showPage(defaultPageForLoggedInUser());
   }
+  if (isSparkPlugsTenant() && page !== "spark-plugs") {
+    return showPage("spark-plugs");
+  }
+  if (page === "spark-plugs" && !isSparkPlugsTenant()) {
+    return showPage(defaultPageForLoggedInUser());
+  }
   if ((page === "water-bills" || page === "electricity-bills") && state.user?.role !== "owner") {
     return showPage(defaultPageForLoggedInUser());
   }
@@ -9293,9 +9322,6 @@ function showPage(page) {
     return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
   }
   if (page === "pigs" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
-    return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
-  }
-  if (page === "spark-plugs" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
     return showPage(state.user?.role === "owner" ? "inventory" : "sales-bags");
   }
   if (page === "weigh-bridge" && (state.appInstance !== "amana" || state.user?.role !== "owner")) {
@@ -9839,6 +9865,17 @@ async function loadAutogasTenantData() {
   renderAutogasTable();
 }
 
+async function loadSparkPlugsTenantData() {
+  try {
+    const rows = await api("/api/spark-plugs");
+    state.sparkPlugsEntries = Array.isArray(rows) ? rows : [];
+  } catch (_error) {
+    state.sparkPlugsEntries = [];
+  }
+  syncSparkPlugsInStockDisplay();
+  renderSparkPlugsTable();
+}
+
 const AUTOGAS_STATUS_OPTIONS = [
   { value: "pending", label: "Pending" },
   { value: "delivered", label: "Delivered" },
@@ -10088,6 +10125,10 @@ async function loadAllData() {
     await loadAutogasTenantData();
     return;
   }
+  if (isSparkPlugsTenant()) {
+    await loadSparkPlugsTenantData();
+    return;
+  }
   await loadInventoryLots();
   const lotQ = lotScopedApiQuery();
   const inventoryDraft = captureInventoryFormDraft();
@@ -10211,7 +10252,6 @@ async function loadAllData() {
     api(`/api/faith-sales${lotQ}`),
     api("/api/cess-accounts"),
     api("/api/pigs"),
-    state.user?.role === "owner" ? api("/api/spark-plugs") : Promise.resolve([]),
     api("/api/credit-accounts"),
     api("/api/credit-entries"),
     state.user?.role === "owner" ? api("/api/weigh-bridge") : Promise.resolve([]),
@@ -10235,12 +10275,10 @@ async function loadAllData() {
   state.faithSalesEntries = extras[15].status === "fulfilled" ? extras[15].value : [];
   state.cessAccountsEntries = extras[16].status === "fulfilled" ? extras[16].value : [];
   state.pigsEntries = extras[17].status === "fulfilled" ? extras[17].value : [];
-  state.sparkPlugsEntries =
-    state.user?.role === "owner" && extras[18].status === "fulfilled" ? extras[18].value : [];
-  state.creditAccounts = extras[19].status === "fulfilled" ? extras[19].value : [];
-  state.creditEntries = extras[20].status === "fulfilled" ? extras[20].value : [];
+  state.creditAccounts = extras[18].status === "fulfilled" ? extras[18].value : [];
+  state.creditEntries = extras[19].status === "fulfilled" ? extras[19].value : [];
   state.weighBridgeEntries =
-    state.user?.role === "owner" && extras[21].status === "fulfilled" ? extras[21].value : [];
+    state.user?.role === "owner" && extras[20].status === "fulfilled" ? extras[20].value : [];
   try {
     if (state.user?.role === "owner") {
       await syncWeighBridgeWithdrawals();
@@ -10296,7 +10334,6 @@ async function loadAllData() {
   renderFaithExpensesTable();
   renderFaithSalesTable();
   renderPigsTable();
-  renderSparkPlugsTable();
   renderWeighBridgeTable();
   if (state.currentPage === "monthly-report") renderMonthlyReport();
   if (state.currentPage === "monthly-records") renderMonthlyRecords();
@@ -10375,6 +10412,12 @@ document.getElementById("openCarImportsBtn")?.addEventListener("click", () => {
 
 document.getElementById("openAutogasBtn")?.addEventListener("click", () => {
   state.appInstance = "autogas";
+  persistAppInstance();
+  showLoginCard();
+});
+
+document.getElementById("openSparkPlugsBtn")?.addEventListener("click", () => {
+  state.appInstance = "spark-plugs";
   persistAppInstance();
   showLoginCard();
 });
@@ -10737,7 +10780,7 @@ function userMayNavigateToPage(page) {
   if (page === "faith-sales" && !faithSalesPageTenantEnabled()) return false;
   if (page === "weigh-bridge" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
   if (page === "pigs" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
-  if (page === "spark-plugs" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
+  if (page === "spark-plugs" && !isSparkPlugsTenant()) return false;
   if (state.user.role === "owner") {
     return OWNER_ALLOWED_PAGES.has(page);
   }
