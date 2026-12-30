@@ -3456,6 +3456,11 @@ app.delete("/api/vehicle/kax/:id", vehicleAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Lets clients confirm the running server includes recent UI features (no auth). */
+app.get("/api/app-version", (_req, res) => {
+  res.json({ build: "2026-12-30-spark-plugs", features: ["spark-plugs"] });
+});
+
 /** Public product list (brands / feed types / bag sizes) — no auth so the UI can always populate dropdowns. */
 app.get("/api/catalog", async (_req, res) => {
   await refreshCustomFeedCatalogCache();
@@ -8751,7 +8756,7 @@ async function startServer(port = PORT) {
     httpServer = app
       .listen(port, () => {
         // eslint-disable-next-line no-console
-        console.log(`Amana Inventory server running at http://localhost:${port}`);
+        console.log(`Amana Inventory server running at http://localhost:${port} (build 2026-12-30-spark-plugs)`);
         resolve();
       })
       .on("error", reject);

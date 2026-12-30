@@ -10737,6 +10737,7 @@ function userMayNavigateToPage(page) {
   if (page === "faith-sales" && !faithSalesPageTenantEnabled()) return false;
   if (page === "weigh-bridge" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
   if (page === "pigs" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
+  if (page === "spark-plugs" && (state.appInstance !== "amana" || state.user.role !== "owner")) return false;
   if (state.user.role === "owner") {
     return OWNER_ALLOWED_PAGES.has(page);
   }
