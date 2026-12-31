@@ -1526,17 +1526,29 @@ async function initDb() {
   await run(`
     CREATE TABLE IF NOT EXISTS spark_plugs_inventory (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      date TEXT NOT NULL DEFAULT '',
       make TEXT NOT NULL DEFAULT '',
       model TEXT NOT NULL DEFAULT '',
       model_code TEXT NOT NULL DEFAULT '',
+      model_yr_range TEXT NOT NULL DEFAULT '',
       number_of_plugs INTEGER NOT NULL DEFAULT 0,
       part_number TEXT NOT NULL DEFAULT '',
+      masuma_part_no TEXT NOT NULL DEFAULT '',
+      buying_price REAL NOT NULL DEFAULT 0,
+      selling_price REAL NOT NULL DEFAULT 0,
+      extra_info TEXT NOT NULL DEFAULT '',
       sold INTEGER NOT NULL DEFAULT 0,
       created_by TEXT NOT NULL,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL
     )
   `);
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN date TEXT NOT NULL DEFAULT ''").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN model_yr_range TEXT NOT NULL DEFAULT ''").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN masuma_part_no TEXT NOT NULL DEFAULT ''").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN buying_price REAL NOT NULL DEFAULT 0").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN selling_price REAL NOT NULL DEFAULT 0").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN extra_info TEXT NOT NULL DEFAULT ''").catch(() => {});
 
   await run(`
     CREATE TABLE IF NOT EXISTS weigh_bridge_entries (
@@ -6590,24 +6602,48 @@ function requireSparkPlugsTenant(res) {
 }
 
 function parseSparkPlugsPayload(p) {
+  const dateCanon = normalizeInventoryDate(p.date);
+  if (!dateCanon) throw new Error("Invalid date. Use DD/MM/YYYY.");
   const make = String(p.make || "").trim();
   const model = String(p.model || "").trim();
   if (!make) throw new Error("Make is required.");
   if (!model) throw new Error("Model is required.");
   const modelCode = String(p.model_code || "").trim();
+  const modelYrRange = String(p.model_yr_range || "").trim();
   const partNumber = String(p.part_number || "").trim();
+  const masumaPartNo = String(p.masuma_part_no || "").trim();
+  const buyingPrice = Math.max(0, Number(p.buying_price) || 0);
+  const sellingPrice = Math.max(0, Number(p.selling_price) || 0);
+  const extraInfo = String(p.extra_info || "").trim();
   const numberOfPlugs = Math.max(0, Math.floor(Number(p.number_of_plugs) || 0));
   const sold = Math.max(0, Math.floor(Number(p.sold) || 0));
   if (sold > numberOfPlugs) throw new Error("Sold cannot exceed number of plugs.");
-  return { make, model, modelCode, partNumber, numberOfPlugs, sold };
+  return {
+    dateCanon,
+    make,
+    model,
+    modelCode,
+    modelYrRange,
+    partNumber,
+    masumaPartNo,
+    buyingPrice,
+    sellingPrice,
+    extraInfo,
+    numberOfPlugs,
+    sold,
+  };
 }
 
 function sparkPlugsRowDto(row) {
   const numberOfPlugs = Math.floor(Number(row.number_of_plugs) || 0);
   const sold = Math.floor(Number(row.sold) || 0);
+  const buyingPrice = Math.max(0, Number(row.buying_price) || 0);
+  const sellingPrice = Math.max(0, Number(row.selling_price) || 0);
   return {
     ...row,
     number_of_plugs: numberOfPlugs,
+    buying_price: buyingPrice,
+    selling_price: sellingPrice,
     sold,
     in_stock: sparkPlugsInStock(numberOfPlugs, sold),
   };
@@ -6615,7 +6651,7 @@ function sparkPlugsRowDto(row) {
 
 app.get("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, res) => {
   if (!requireSparkPlugsTenant(res)) return;
-  const rows = await all("SELECT * FROM spark_plugs_inventory ORDER BY make ASC, model ASC, id DESC");
+  const rows = await all("SELECT * FROM spark_plugs_inventory ORDER BY id DESC");
   res.json(rows.map(sparkPlugsRowDto));
 });
 
@@ -6629,14 +6665,20 @@ app.post("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, 
   }
   const nowIso = new Date().toISOString();
   await run(
-    `INSERT INTO spark_plugs_inventory (make, model, model_code, number_of_plugs, part_number, sold, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO spark_plugs_inventory (date, make, model, model_code, model_yr_range, number_of_plugs, part_number, masuma_part_no, buying_price, selling_price, extra_info, sold, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
+      fields.dateCanon,
       fields.make,
       fields.model,
       fields.modelCode,
+      fields.modelYrRange,
       fields.numberOfPlugs,
       fields.partNumber,
+      fields.masumaPartNo,
+      fields.buyingPrice,
+      fields.sellingPrice,
+      fields.extraInfo,
       fields.sold,
       req.user.username,
       nowIso,
@@ -6658,13 +6700,19 @@ app.put("/api/spark-plugs/:id", auth, allowRoles("owner", "employee"), async (re
     return res.status(400).json({ error: err.message });
   }
   await run(
-    `UPDATE spark_plugs_inventory SET make = ?, model = ?, model_code = ?, number_of_plugs = ?, part_number = ?, sold = ?, updated_at = ? WHERE id = ?`,
+    `UPDATE spark_plugs_inventory SET date = ?, make = ?, model = ?, model_code = ?, model_yr_range = ?, number_of_plugs = ?, part_number = ?, masuma_part_no = ?, buying_price = ?, selling_price = ?, extra_info = ?, sold = ?, updated_at = ? WHERE id = ?`,
   [
+      fields.dateCanon,
       fields.make,
       fields.model,
       fields.modelCode,
+      fields.modelYrRange,
       fields.numberOfPlugs,
       fields.partNumber,
+      fields.masumaPartNo,
+      fields.buyingPrice,
+      fields.sellingPrice,
+      fields.extraInfo,
       fields.sold,
       new Date().toISOString(),
       id,

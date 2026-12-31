@@ -780,6 +780,9 @@ const pigsDate = document.getElementById("pigsDate");
 const pigsOpenCalendarBtn = document.getElementById("pigsOpenCalendarBtn");
 const sparkPlugsForm = document.getElementById("spark-plugs-form");
 const sparkPlugsBody = document.getElementById("spark-plugs-body");
+const spDateDisplay = document.getElementById("spDateDisplay");
+const spDate = document.getElementById("spDate");
+const spOpenCalendarBtn = document.getElementById("spOpenCalendarBtn");
 const weighBridgeForm = document.getElementById("weigh-bridge-form");
 const weighBridgeBody = document.getElementById("weigh-bridge-body");
 const weighBridgeWithdrawalsBody = document.getElementById("weigh-bridge-withdrawals-body");
@@ -8435,24 +8438,31 @@ function syncSparkPlugsInStockDisplay() {
   el.value = String(sparkPlugsInStockFromCounts(numberOfPlugs, sold));
 }
 
+function initSparkPlugsDateDefaults() {
+  if (!spDateDisplay || state.editSparkPlugsId) return;
+  if (spDateDisplay.value.trim()) return;
+  const todayStr = state.shopToday || clientShopTodayDMY();
+  spDateDisplay.value = todayStr;
+  if (spDate) spDate.value = toIsoDate(todayStr);
+}
+
 function resetSparkPlugsForm() {
   if (!sparkPlugsForm) return;
   sparkPlugsForm.reset();
   state.editSparkPlugsId = null;
+  if (spDate) spDate.value = "";
+  if (spDateDisplay) spDateDisplay.value = "";
   const saveBtn = document.getElementById("sparkPlugsSaveBtn");
   if (saveBtn) saveBtn.textContent = "Save entry";
   syncSparkPlugsInStockDisplay();
+  initSparkPlugsDateDefaults();
 }
 
 function renderSparkPlugsTable() {
   if (!sparkPlugsBody) return;
-  const rows = [...(state.sparkPlugsEntries || [])].sort((a, b) => {
-    const mk = String(a.make || "").localeCompare(String(b.make || ""));
-    if (mk !== 0) return mk;
-    return String(a.model || "").localeCompare(String(b.model || ""));
-  });
+  const rows = sortRowsLatestFirst(state.sparkPlugsEntries || []);
   if (!rows.length) {
-    sparkPlugsBody.innerHTML = '<tr><td colspan="9" class="empty">No records.</td></tr>';
+    sparkPlugsBody.innerHTML = '<tr><td colspan="15" class="empty">No records.</td></tr>';
     return;
   }
   sparkPlugsBody.innerHTML = rows
@@ -8464,11 +8474,17 @@ function renderSparkPlugsTable() {
       return `
       <tr>
         <td>${idx + 1}</td>
+        <td>${formatDateDMY(row.date)}</td>
         <td>${escapeHtmlCell(row.make || "")}</td>
         <td>${escapeHtmlCell(row.model || "")}</td>
         <td>${escapeHtmlCell(row.model_code || "")}</td>
+        <td>${escapeHtmlCell(row.model_yr_range || "")}</td>
         <td>${Number(row.number_of_plugs || 0)}</td>
         <td>${escapeHtmlCell(row.part_number || "")}</td>
+        <td>${escapeHtmlCell(row.masuma_part_no || "")}</td>
+        <td>${currency(row.buying_price)}</td>
+        <td>${currency(row.selling_price)}</td>
+        <td>${escapeHtmlCell(row.extra_info || "")}</td>
         <td>${inStock}</td>
         <td>${Number(row.sold || 0)}</td>
         <td>
@@ -9523,6 +9539,7 @@ function showPage(page) {
   }
   if (page === "pigs") renderPigsTable();
   if (page === "spark-plugs") {
+    initSparkPlugsDateDefaults();
     syncSparkPlugsInStockDisplay();
     renderSparkPlugsTable();
   }
@@ -10943,6 +10960,11 @@ if (pigsDateDisplay && pigsDate && pigsOpenCalendarBtn) {
   wireDatePicker(pigsDateDisplay, pigsDate, pigsOpenCalendarBtn);
 }
 document.getElementById("pigsClearBtn")?.addEventListener("click", resetPigsForm);
+if (spDateDisplay && spDate && spOpenCalendarBtn) {
+  wireDatePicker(spDateDisplay, spDate, spOpenCalendarBtn);
+}
+wireMoneyInputBlur(document.getElementById("spBuyingPrice"));
+wireMoneyInputBlur(document.getElementById("spSellingPrice"));
 document.getElementById("spNumberOfPlugs")?.addEventListener("input", syncSparkPlugsInStockDisplay);
 document.getElementById("spSold")?.addEventListener("input", syncSparkPlugsInStockDisplay);
 document.getElementById("sparkPlugsClearBtn")?.addEventListener("click", resetSparkPlugsForm);
@@ -12764,15 +12786,23 @@ pigsForm?.addEventListener("submit", async (event) => {
 
 sparkPlugsForm?.addEventListener("submit", async (event) => {
   event.preventDefault();
+  const dateValue = spDateDisplay?.value?.trim() || "";
+  if (!isValidDMY(dateValue)) return alert("Date must be in DD/MM/YYYY format.");
   const numberOfPlugs = Math.max(0, Math.floor(Number(document.getElementById("spNumberOfPlugs")?.value || 0)));
   const sold = Math.max(0, Math.floor(Number(document.getElementById("spSold")?.value || 0)));
   if (sold > numberOfPlugs) return alert("Sold cannot exceed number of plugs.");
   const payload = {
+    date: dateValue,
     make: String(document.getElementById("spMake")?.value || "").trim(),
     model: String(document.getElementById("spModel")?.value || "").trim(),
     model_code: String(document.getElementById("spModelCode")?.value || "").trim(),
+    model_yr_range: String(document.getElementById("spModelYrRange")?.value || "").trim(),
     number_of_plugs: numberOfPlugs,
     part_number: String(document.getElementById("spPartNumber")?.value || "").trim(),
+    masuma_part_no: String(document.getElementById("spMasumaPartNo")?.value || "").trim(),
+    buying_price: parseMoneyFromInput(document.getElementById("spBuyingPrice")?.value) || 0,
+    selling_price: parseMoneyFromInput(document.getElementById("spSellingPrice")?.value) || 0,
+    extra_info: String(document.getElementById("spExtraInfo")?.value || "").trim(),
     sold,
   };
   if (!payload.make) return alert("Make is required.");
@@ -14415,17 +14445,29 @@ sparkPlugsBody?.addEventListener("click", async (event) => {
   if (!row) return;
   if (action === "edit") {
     state.editSparkPlugsId = row.id;
+    if (spDate) spDate.value = toIsoDate(row.date);
+    if (spDateDisplay) spDateDisplay.value = formatDateDMY(row.date);
     const makeEl = document.getElementById("spMake");
     const modelEl = document.getElementById("spModel");
     const codeEl = document.getElementById("spModelCode");
+    const yrEl = document.getElementById("spModelYrRange");
     const numEl = document.getElementById("spNumberOfPlugs");
     const partEl = document.getElementById("spPartNumber");
+    const masumaEl = document.getElementById("spMasumaPartNo");
+    const buyEl = document.getElementById("spBuyingPrice");
+    const sellEl = document.getElementById("spSellingPrice");
     const soldEl = document.getElementById("spSold");
     if (makeEl) makeEl.value = row.make || "";
     if (modelEl) modelEl.value = row.model || "";
     if (codeEl) codeEl.value = row.model_code || "";
+    if (yrEl) yrEl.value = row.model_yr_range || "";
     if (numEl) numEl.value = row.number_of_plugs ?? 0;
     if (partEl) partEl.value = row.part_number || "";
+    if (masumaEl) masumaEl.value = row.masuma_part_no || "";
+    if (buyEl) buyEl.value = formatMoneyForInput(row.buying_price ?? 0);
+    if (sellEl) sellEl.value = formatMoneyForInput(row.selling_price ?? 0);
+    const extraEl = document.getElementById("spExtraInfo");
+    if (extraEl) extraEl.value = row.extra_info || "";
     if (soldEl) soldEl.value = row.sold ?? 0;
     syncSparkPlugsInStockDisplay();
     const saveBtn = document.getElementById("sparkPlugsSaveBtn");
