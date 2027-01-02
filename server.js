@@ -1532,6 +1532,7 @@ async function initDb() {
       model_code TEXT NOT NULL DEFAULT '',
       model_yr_range TEXT NOT NULL DEFAULT '',
       number_of_plugs INTEGER NOT NULL DEFAULT 0,
+      plug_set_quantity INTEGER NOT NULL DEFAULT 0,
       part_number TEXT NOT NULL DEFAULT '',
       masuma_part_no TEXT NOT NULL DEFAULT '',
       buying_price REAL NOT NULL DEFAULT 0,
@@ -1549,6 +1550,7 @@ async function initDb() {
   await run("ALTER TABLE spark_plugs_inventory ADD COLUMN buying_price REAL NOT NULL DEFAULT 0").catch(() => {});
   await run("ALTER TABLE spark_plugs_inventory ADD COLUMN selling_price REAL NOT NULL DEFAULT 0").catch(() => {});
   await run("ALTER TABLE spark_plugs_inventory ADD COLUMN extra_info TEXT NOT NULL DEFAULT ''").catch(() => {});
+  await run("ALTER TABLE spark_plugs_inventory ADD COLUMN plug_set_quantity INTEGER NOT NULL DEFAULT 0").catch(() => {});
 
   await run(`
     CREATE TABLE IF NOT EXISTS weigh_bridge_entries (
@@ -6616,6 +6618,7 @@ function parseSparkPlugsPayload(p) {
   const sellingPrice = Math.max(0, Number(p.selling_price) || 0);
   const extraInfo = String(p.extra_info || "").trim();
   const numberOfPlugs = Math.max(0, Math.floor(Number(p.number_of_plugs) || 0));
+  const plugSetQuantity = Math.max(0, Math.floor(Number(p.plug_set_quantity) || 0));
   const sold = Math.max(0, Math.floor(Number(p.sold) || 0));
   if (sold > numberOfPlugs) throw new Error("Sold cannot exceed number of plugs.");
   return {
@@ -6630,18 +6633,21 @@ function parseSparkPlugsPayload(p) {
     sellingPrice,
     extraInfo,
     numberOfPlugs,
+    plugSetQuantity,
     sold,
   };
 }
 
 function sparkPlugsRowDto(row) {
   const numberOfPlugs = Math.floor(Number(row.number_of_plugs) || 0);
+  const plugSetQuantity = Math.floor(Number(row.plug_set_quantity) || 0);
   const sold = Math.floor(Number(row.sold) || 0);
   const buyingPrice = Math.max(0, Number(row.buying_price) || 0);
   const sellingPrice = Math.max(0, Number(row.selling_price) || 0);
   return {
     ...row,
     number_of_plugs: numberOfPlugs,
+    plug_set_quantity: plugSetQuantity,
     buying_price: buyingPrice,
     selling_price: sellingPrice,
     sold,
@@ -6665,8 +6671,8 @@ app.post("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, 
   }
   const nowIso = new Date().toISOString();
   await run(
-    `INSERT INTO spark_plugs_inventory (date, make, model, model_code, model_yr_range, number_of_plugs, part_number, masuma_part_no, buying_price, selling_price, extra_info, sold, created_by, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO spark_plugs_inventory (date, make, model, model_code, model_yr_range, number_of_plugs, plug_set_quantity, part_number, masuma_part_no, buying_price, selling_price, extra_info, sold, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       fields.dateCanon,
       fields.make,
@@ -6674,6 +6680,7 @@ app.post("/api/spark-plugs", auth, allowRoles("owner", "employee"), async (req, 
       fields.modelCode,
       fields.modelYrRange,
       fields.numberOfPlugs,
+      fields.plugSetQuantity,
       fields.partNumber,
       fields.masumaPartNo,
       fields.buyingPrice,
@@ -6700,7 +6707,7 @@ app.put("/api/spark-plugs/:id", auth, allowRoles("owner", "employee"), async (re
     return res.status(400).json({ error: err.message });
   }
   await run(
-    `UPDATE spark_plugs_inventory SET date = ?, make = ?, model = ?, model_code = ?, model_yr_range = ?, number_of_plugs = ?, part_number = ?, masuma_part_no = ?, buying_price = ?, selling_price = ?, extra_info = ?, sold = ?, updated_at = ? WHERE id = ?`,
+    `UPDATE spark_plugs_inventory SET date = ?, make = ?, model = ?, model_code = ?, model_yr_range = ?, number_of_plugs = ?, plug_set_quantity = ?, part_number = ?, masuma_part_no = ?, buying_price = ?, selling_price = ?, extra_info = ?, sold = ?, updated_at = ? WHERE id = ?`,
   [
       fields.dateCanon,
       fields.make,
@@ -6708,6 +6715,7 @@ app.put("/api/spark-plugs/:id", auth, allowRoles("owner", "employee"), async (re
       fields.modelCode,
       fields.modelYrRange,
       fields.numberOfPlugs,
+      fields.plugSetQuantity,
       fields.partNumber,
       fields.masumaPartNo,
       fields.buyingPrice,

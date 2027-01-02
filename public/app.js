@@ -8462,7 +8462,7 @@ function renderSparkPlugsTable() {
   if (!sparkPlugsBody) return;
   const rows = sortRowsLatestFirst(state.sparkPlugsEntries || []);
   if (!rows.length) {
-    sparkPlugsBody.innerHTML = '<tr><td colspan="15" class="empty">No records.</td></tr>';
+    sparkPlugsBody.innerHTML = '<tr><td colspan="16" class="empty">No records.</td></tr>';
     return;
   }
   sparkPlugsBody.innerHTML = rows
@@ -8480,6 +8480,7 @@ function renderSparkPlugsTable() {
         <td>${escapeHtmlCell(row.model_code || "")}</td>
         <td>${escapeHtmlCell(row.model_yr_range || "")}</td>
         <td>${Number(row.number_of_plugs || 0)}</td>
+        <td>${Number(row.plug_set_quantity || 0)}</td>
         <td>${escapeHtmlCell(row.part_number || "")}</td>
         <td>${escapeHtmlCell(row.masuma_part_no || "")}</td>
         <td>${currency(row.buying_price)}</td>
@@ -12798,6 +12799,7 @@ sparkPlugsForm?.addEventListener("submit", async (event) => {
     model_code: String(document.getElementById("spModelCode")?.value || "").trim(),
     model_yr_range: String(document.getElementById("spModelYrRange")?.value || "").trim(),
     number_of_plugs: numberOfPlugs,
+    plug_set_quantity: Math.max(0, Math.floor(Number(document.getElementById("spPlugSetQuantity")?.value || 0))),
     part_number: String(document.getElementById("spPartNumber")?.value || "").trim(),
     masuma_part_no: String(document.getElementById("spMasumaPartNo")?.value || "").trim(),
     buying_price: parseMoneyFromInput(document.getElementById("spBuyingPrice")?.value) || 0,
@@ -14452,6 +14454,7 @@ sparkPlugsBody?.addEventListener("click", async (event) => {
     const codeEl = document.getElementById("spModelCode");
     const yrEl = document.getElementById("spModelYrRange");
     const numEl = document.getElementById("spNumberOfPlugs");
+    const plugSetEl = document.getElementById("spPlugSetQuantity");
     const partEl = document.getElementById("spPartNumber");
     const masumaEl = document.getElementById("spMasumaPartNo");
     const buyEl = document.getElementById("spBuyingPrice");
@@ -14462,6 +14465,7 @@ sparkPlugsBody?.addEventListener("click", async (event) => {
     if (codeEl) codeEl.value = row.model_code || "";
     if (yrEl) yrEl.value = row.model_yr_range || "";
     if (numEl) numEl.value = row.number_of_plugs ?? 0;
+    if (plugSetEl) plugSetEl.value = row.plug_set_quantity ?? 0;
     if (partEl) partEl.value = row.part_number || "";
     if (masumaEl) masumaEl.value = row.masuma_part_no || "";
     if (buyEl) buyEl.value = formatMoneyForInput(row.buying_price ?? 0);
